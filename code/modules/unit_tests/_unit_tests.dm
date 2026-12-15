@@ -245,6 +245,7 @@
 #include "lungs.dm"
 #include "machine_disassembly.dm"
 #include "mafia.dm"
+#include "modular_computer_hardware.dm"
 #include "make_vegan_wellington.dm"
 #include "map_landmarks.dm"
 #include "mapload_space_verification.dm"
