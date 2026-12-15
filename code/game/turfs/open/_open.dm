@@ -520,21 +520,14 @@
 	icon_state = /turf/open/floor/stone::icon_state
 	name = /turf/open/floor/stone::name
 
-/turf/open/Initalize_Atmos(time)
-	excited = FALSE
-	update_visuals()
-
-	current_cycle = time
-	init_immediate_calculate_adjacent_turfs()
-
 /turf/open/GetHeatCapacity()
 	. = air.heat_capacity()
 
 /turf/open/GetTemperature()
-	. = air.temperature
+	. = air.return_temperature()
 
 /turf/open/TakeTemperature(temp)
-	air.temperature += temp
+	air.set_temperature(air.return_temperature() + (temp))
 	air_update_turf(FALSE, FALSE)
 
 /turf/open/proc/freeze_turf()

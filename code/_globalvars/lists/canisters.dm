@@ -26,4 +26,13 @@ GLOBAL_LIST_INIT(gas_id_to_canister, init_gas_id_to_canister())
 		GAS_HELIUM = /obj/machinery/portable_atmospherics/canister/helium,
 		GAS_ANTINOBLIUM = /obj/machinery/portable_atmospherics/canister/antinoblium,
 		GAS_HALON = /obj/machinery/portable_atmospherics/canister/halon,
+		GAS_CO = /obj/machinery/portable_atmospherics/canister/carbon_monoxide,
+		GAS_O3 = /obj/machinery/portable_atmospherics/canister/ozone,
+		GAS_ARGON = /obj/machinery/portable_atmospherics/canister/argon,
+		GAS_CHLORINE = /obj/machinery/portable_atmospherics/canister/chlorine,
+		GAS_HYDROGEN_CHLORIDE = /obj/machinery/portable_atmospherics/canister/hydrogen_chloride,
+		GAS_SO2 = /obj/machinery/portable_atmospherics/canister/sulfur_dioxide,
+		GAS_METHANE = /obj/machinery/portable_atmospherics/canister/methane,
+		GAS_AMMONIA = /obj/machinery/portable_atmospherics/canister/ammonia,
+		"fuel" = /obj/machinery/portable_atmospherics/canister/fuel,
 	))

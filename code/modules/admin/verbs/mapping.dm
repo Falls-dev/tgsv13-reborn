@@ -88,37 +88,6 @@ ADMIN_VERB(show_map_reports, R_DEBUG, "Show Map Reports", "Displays a list of ma
 
 	user << browse(HTML_SKELETON(dat), "window=map_reports")
 
-ADMIN_VERB_VISIBILITY(cmd_show_at_list, ADMIN_VERB_VISIBLITY_FLAG_MAPPING_DEBUG)
-ADMIN_VERB(cmd_show_at_list, R_DEBUG, "Show roundstart AT list", "Displays a list of active turfs coordinates at roundstart.", ADMIN_CATEGORY_MAPPING)
-	var/dat = {"<b>Coordinate list of Active Turfs at Roundstart</b>
-		<br>Real-time Active Turfs list you can see in Air Subsystem at active_turfs var<br>"}
-
-	for(var/t in GLOB.active_turfs_startlist)
-		var/turf/T = t
-		dat += "[ADMIN_VERBOSEJMP(T)]\n"
-		dat += "<br>"
-
-	user << browse(HTML_SKELETON(dat), "window=at_list")
-
-	BLACKBOX_LOG_ADMIN_VERB("Show Roundstart Active Turfs")
-
-ADMIN_VERB_VISIBILITY(cmd_show_at_markers, ADMIN_VERB_VISIBLITY_FLAG_MAPPING_DEBUG)
-ADMIN_VERB(cmd_show_at_markers, R_DEBUG, "Show roundstart AT markers", "Places a marker on all active-at-roundstart turfs.", ADMIN_CATEGORY_MAPPING)
-	var/count = 0
-	for(var/obj/effect/abstract/marker/at/AT in GLOB.all_abstract_markers)
-		qdel(AT)
-		count++
-
-	if(count)
-		to_chat(user, "[count] AT markers removed.", confidential = TRUE)
-	else
-		for(var/t in GLOB.active_turfs_startlist)
-			new /obj/effect/abstract/marker/at(t)
-			count++
-		to_chat(user, "[count] AT markers placed.", confidential = TRUE)
-
-	BLACKBOX_LOG_ADMIN_VERB("Show Roundstart Active Turf Markers")
-
 ADMIN_VERB(enable_mapping_verbs, R_DEBUG, "Enable Mapping Verbs", "Enable all mapping verbs.", ADMIN_CATEGORY_MAPPING)
 	SSadmin_verbs.update_visibility_flag(user, ADMIN_VERB_VISIBLITY_FLAG_MAPPING_DEBUG, TRUE)
 	BLACKBOX_LOG_ADMIN_VERB("Enable Debug Verbs")

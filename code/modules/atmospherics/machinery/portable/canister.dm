@@ -32,6 +32,9 @@
 	var/datum/gas/gas_type
 	///Player controlled var that set the release pressure of the canister
 	var/release_pressure = ONE_ATMOSPHERE
+	var/min_release_pressure = CAN_MIN_RELEASE_PRESSURE
+	var/max_release_pressure = CAN_MAX_RELEASE_PRESSURE
+	var/heat_exposure_threshold = TEMPERATURE_RESISTANCE
 	///Window overlay showing the gas inside the canister
 	var/image/window
 	///Is shielding turned on/off
@@ -313,6 +316,135 @@
 	greyscale_config = /datum/greyscale_config/canister/double_stripe
 	greyscale_colors = "#009a00#006600"
 
+/obj/machinery/portable_atmospherics/canister/ammonia
+	name = "\improper Ammonia canister"
+	gas_type = /datum/gas/ammonia
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#b9a093#43434c"
+
+/obj/machinery/portable_atmospherics/canister/argon
+	name = "\improper Argon canister"
+	gas_type = /datum/gas/argon
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#9676bb#43434c"
+
+/obj/machinery/portable_atmospherics/canister/carbon_monoxide
+	name = "\improper Carbon Monoxide canister"
+	gas_type = /datum/gas/carbon_monoxide
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#575861#43434c"
+
+/obj/machinery/portable_atmospherics/canister/chlorine
+	name = "\improper Chlorine canister"
+	gas_type = /datum/gas/chlorine
+	filled = 1
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#fffb89#43434c"
+
+/obj/machinery/portable_atmospherics/canister/hydrogen_chloride
+	name = "\improper Hydrogen Chloride canister"
+	gas_type = /datum/gas/hydrogen_chloride
+	filled = 1
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#5bfd45#43434c"
+
+/obj/machinery/portable_atmospherics/canister/methane
+	name = "\improper Methane canister"
+	gas_type = /datum/gas/methane
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#df9d61#43434c"
+
+/obj/machinery/portable_atmospherics/canister/ozone
+	name = "\improper Ozone canister"
+	gas_type = /datum/gas/ozone
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#a1a1e6#43434c"
+
+/obj/machinery/portable_atmospherics/canister/sulfur_dioxide
+	name = "\improper Sulfur Dioxide canister"
+	gas_type = /datum/gas/sulfur_dioxide
+	greyscale_config = /datum/greyscale_config/canister/double_stripe
+	greyscale_colors = "#d4cb28#43434c"
+
+/obj/machinery/portable_atmospherics/canister/fuel
+	name = "fuel canister"
+	desc = "A volatile mix of hydrogen and oxygen."
+	greyscale_config = /datum/greyscale_config/canister/hazard
+	greyscale_colors = "#df9d61#181818"
+
+/obj/machinery/portable_atmospherics/canister/fuel/create_gas()
+	var/total_moles = maximum_pressure * filled * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature())
+	air_contents.set_gas(/datum/gas/hydrogen, total_moles * (2 / 3))
+	air_contents.set_gas(/datum/gas/oxygen, total_moles * (1 / 3))
+	SSair.start_processing_machine(src)
+
+/obj/machinery/portable_atmospherics/canister/fuel_test
+	name = "test fuel canister"
+
+/obj/machinery/portable_atmospherics/canister/fuel_test/create_gas()
+	air_contents.set_gas(/datum/gas/hydrogen, 1000)
+	air_contents.set_gas(/datum/gas/oxygen, 500)
+	air_contents.set_temperature(T20C)
+	SSair.start_processing_machine(src)
+
+/obj/machinery/portable_atmospherics/canister/toxins
+	parent_type = /obj/machinery/portable_atmospherics/canister/plasma
+
+/obj/machinery/portable_atmospherics/canister/proto
+	name = "prototype canister"
+
+/obj/machinery/portable_atmospherics/canister/proto/default
+	desc = "A large canister with an extended pressure regulator and a valve timer."
+	volume = 5000
+	temp_limit = 2000 + T0C
+	heat_exposure_threshold = 2000 + T0C
+	min_release_pressure = ONE_ATMOSPHERE / 30
+	max_release_pressure = ONE_ATMOSPHERE * 30
+	greyscale_config = /datum/greyscale_config/canister/hazard
+	greyscale_colors = "#51566e#dbd25a"
+
+	var/valve_timer
+	var/valve_deadline = 0
+
+/obj/machinery/portable_atmospherics/canister/proto/default/Destroy()
+	if(valve_timer)
+		deltimer(valve_timer)
+	return ..()
+
+/obj/machinery/portable_atmospherics/canister/proto/default/ui_data()
+	. = ..()
+	.["hasValveTimer"] = TRUE
+	.["valveTimerRemaining"] = max(0, CEILING((valve_deadline - world.time) / (1 SECONDS), 1))
+
+/obj/machinery/portable_atmospherics/canister/proto/default/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
+	. = ..()
+	if(. || action != "valve_timer")
+		return .
+	if(valve_timer)
+		deltimer(valve_timer)
+		valve_timer = null
+		valve_deadline = 0
+		return TRUE
+	var/delay = tgui_input_number(usr, "Toggle the valve after how many seconds?", "Valve timer", 30, 300, 1)
+	if(isnull(delay) || QDELETED(src) || (machine_stat & BROKEN) || valve_timer || ui.status < UI_INTERACTIVE)
+		return FALSE
+	valve_deadline = world.time + delay SECONDS
+	valve_timer = addtimer(CALLBACK(src, PROC_REF(finish_valve_timer), WEAKREF(usr)), delay SECONDS, TIMER_STOPPABLE)
+	return TRUE
+
+/obj/machinery/portable_atmospherics/canister/proto/default/proc/finish_valve_timer(datum/weakref/operator)
+	valve_timer = null
+	valve_deadline = 0
+	if(machine_stat & BROKEN)
+		return
+	toggle_valve(operator?.resolve())
+	update_appearance()
+
+/obj/machinery/portable_atmospherics/canister/proto/default/oxygen
+	gas_type = /datum/gas/oxygen
+	filled = 1
+	release_pressure = 2 * ONE_ATMOSPHERE
+
 // Special canisters below here
 
 /obj/machinery/portable_atmospherics/canister/fusion_test
@@ -324,7 +456,7 @@
 /obj/machinery/portable_atmospherics/canister/fusion_test/create_gas()
 	air_contents.adjust_gas(/datum/gas/hydrogen, 300)
 	air_contents.adjust_gas(/datum/gas/tritium, 300)
-	air_contents.temperature = 10000
+	air_contents.set_temperature(10000)
 	SSair.start_processing_machine(src)
 
 /obj/machinery/portable_atmospherics/canister/anesthetic_mix
@@ -336,8 +468,8 @@
 	greyscale_colors = "#9fba6c#3d4680"
 
 /obj/machinery/portable_atmospherics/canister/anesthetic_mix/create_gas()
-	air_contents.adjust_gas(/datum/gas/oxygen, (O2_ANESTHETIC * maximum_pressure * filled) * air_contents.volume / (R_IDEAL_GAS_EQUATION * air_contents.temperature))
-	air_contents.adjust_gas(/datum/gas/nitrous_oxide, (N2O_ANESTHETIC * maximum_pressure * filled) * air_contents.volume / (R_IDEAL_GAS_EQUATION * air_contents.temperature))
+	air_contents.adjust_gas(/datum/gas/oxygen, (O2_ANESTHETIC * maximum_pressure * filled) * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature()))
+	air_contents.adjust_gas(/datum/gas/nitrous_oxide, (N2O_ANESTHETIC * maximum_pressure * filled) * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature()))
 	SSair.start_processing_machine(src)
 
 /**
@@ -347,12 +479,12 @@
 /obj/machinery/portable_atmospherics/canister/proc/create_gas()
 	if(!gas_type)
 		return
-	air_contents.adjust_gas(gas_type, (maximum_pressure * filled) * air_contents.volume / (R_IDEAL_GAS_EQUATION * air_contents.temperature))
+	air_contents.adjust_gas(gas_type, (maximum_pressure * filled) * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature()))
 	SSair.start_processing_machine(src)
 
 /obj/machinery/portable_atmospherics/canister/air/create_gas()
-	air_contents.adjust_gas(/datum/gas/oxygen, (O2STANDARD * maximum_pressure * filled) * air_contents.volume / (R_IDEAL_GAS_EQUATION * air_contents.temperature))
-	air_contents.adjust_gas(/datum/gas/nitrogen, (N2STANDARD * maximum_pressure * filled) * air_contents.volume / (R_IDEAL_GAS_EQUATION * air_contents.temperature))
+	air_contents.adjust_gas(/datum/gas/oxygen, (O2STANDARD * maximum_pressure * filled) * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature()))
+	air_contents.adjust_gas(/datum/gas/nitrogen, (N2STANDARD * maximum_pressure * filled) * air_contents.return_volume() / (R_IDEAL_GAS_EQUATION * air_contents.return_temperature()))
 	SSair.start_processing_machine(src)
 
 /obj/machinery/portable_atmospherics/canister/update_icon_state()
@@ -410,7 +542,7 @@
 
 // Both of these procs handle the external temperature damage.
 /obj/machinery/portable_atmospherics/canister/should_atmos_process(datum/gas_mixture/air, exposed_temperature)
-	return (exposed_temperature > TEMPERATURE_RESISTANCE && !shielding_powered)
+	return (exposed_temperature > heat_exposure_threshold && !shielding_powered)
 
 /obj/machinery/portable_atmospherics/canister/atmos_expose(datum/gas_mixture/air, exposed_temperature)
 	take_damage(5, BURN, 0)
@@ -595,8 +727,8 @@
 /obj/machinery/portable_atmospherics/canister/ui_static_data(mob/user)
 	return list(
 		"defaultReleasePressure" = round(CAN_DEFAULT_RELEASE_PRESSURE),
-		"minReleasePressure" = round(CAN_MIN_RELEASE_PRESSURE),
-		"maxReleasePressure" = round(CAN_MAX_RELEASE_PRESSURE),
+		"minReleasePressure" = round(min_release_pressure),
+		"maxReleasePressure" = round(max_release_pressure),
 		"pressureLimit" = round(pressure_limit),
 		"holdingTankLeakPressure" = round(TANK_LEAK_PRESSURE),
 		"holdingTankFragPressure" = round(TANK_FRAGMENT_PRESSURE)
@@ -654,20 +786,20 @@
 				pressure = CAN_DEFAULT_RELEASE_PRESSURE
 				. = TRUE
 			else if(pressure == "min")
-				pressure = CAN_MIN_RELEASE_PRESSURE
+				pressure = min_release_pressure
 				. = TRUE
 			else if(pressure == "max")
-				pressure = CAN_MAX_RELEASE_PRESSURE
+				pressure = max_release_pressure
 				. = TRUE
 			else if(pressure == "input")
-				pressure = tgui_input_number(usr, message = "New release pressure", title = "Canister Pressure", default = release_pressure, max_value = CAN_MAX_RELEASE_PRESSURE, min_value = CAN_MIN_RELEASE_PRESSURE, round_value = FALSE)
+				pressure = tgui_input_number(usr, message = "New release pressure", title = "Canister Pressure", default = release_pressure, max_value = max_release_pressure, min_value = min_release_pressure, round_value = FALSE)
 				if(!isnull(pressure))
 					. = TRUE
 			else if(text2num(pressure) != null)
 				pressure = text2num(pressure)
 				. = TRUE
 			if(.)
-				release_pressure = clamp(pressure, CAN_MIN_RELEASE_PRESSURE, CAN_MAX_RELEASE_PRESSURE)
+				release_pressure = clamp(pressure, min_release_pressure, max_release_pressure)
 				investigate_log("was set to [release_pressure] kPa by [key_name(usr)].", INVESTIGATE_ATMOS)
 
 		if("valve")
@@ -724,7 +856,7 @@
 	output += "[key_name(user)] <b>opened</b> a canister[wire_pulsed ? " via wire pulse" : ""] that contains the following:"
 	var/list/admin_output = list()
 	admin_output += "[ADMIN_LOOKUPFLW(user)] <b>opened</b> a canister[wire_pulsed ? " via wire pulse" : ""] that contains the following at [ADMIN_VERBOSEJMP(src)]:"
-	var/list/cached_moles = air_contents.moles
+	var/list/cached_moles = air_contents.get_gas_amounts()
 	var/list/cached_gas_name = GAS_META[META_GAS_NAME]
 	var/list/cached_gas_danger = GAS_META[META_GAS_DANGER]
 	var/list/cached_gas_visible = GAS_META[META_GAS_MOLES_VISIBLE]

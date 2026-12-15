@@ -85,7 +85,6 @@
 		// Cache for sonic speed
 		var/list/to_rebuild = SSair.adjacent_rebuild
 		for(var/turf/contained_turf as anything in block(bottom_left, top_right))
-			SSair.remove_from_active(contained_turf)
 			to_rebuild -= contained_turf
 			for(var/turf/sub_turf as anything in contained_turf.atmos_adjacent_turfs)
 				sub_turf.atmos_adjacent_turfs?.Remove(contained_turf)

@@ -12,10 +12,26 @@
 #define GAS_PLUOXIUM "pluoxium"
 #define GAS_MIASMA "miasma"
 #define GAS_FREON "freon"
-#define GAS_HYDROGEN "hydrogen"
+#define GAS_HYDROGEN "h2"
 #define GAS_HEALIUM "healium"
 #define GAS_PROTO_NITRATE "proto_nitrate"
 #define GAS_ZAUKER "zauker"
 #define GAS_HELIUM "helium"
 #define GAS_ANTINOBLIUM "antinoblium"
 #define GAS_HALON "halon"
+#define GAS_AMMONIA "ammonia"
+#define GAS_ARGON "ar"
+#define GAS_CO "co"
+#define GAS_CHLORINE "cl2"
+#define GAS_HYDROGEN_CHLORIDE "hcl"
+#define GAS_METHANE "methane"
+#define GAS_O3 "ozone"
+#define GAS_SO2 "so2"
+
+#define GAS_FLAG_DANGEROUS (1<<0)
+#define GAS_FLAG_IRRITANT (1<<2)
+
+#define AIR_REF_CLOSED_TURF -1
+#define AIR_REF_SPACE_TURF 0
+#define AIR_REF_PLANETARY_TURF (1<<0)
+#define AIR_REF_OPEN_TURF (1<<1)

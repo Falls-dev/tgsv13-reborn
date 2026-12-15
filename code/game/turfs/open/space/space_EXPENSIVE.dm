@@ -12,6 +12,8 @@
  */
 /turf/open/space/Initialize(mapload)
 	SHOULD_CALL_PARENT(FALSE)
+	if(!space_gas)
+		space_gas = new
 	air = space_gas
 
 	if (PERFORM_ALL_TESTS(focus_only/multiple_space_initialization))
@@ -31,8 +33,6 @@
 		overlays += GLOB.starlight_overlays[GET_TURF_PLANE_OFFSET(src) + 1]
 
 	if (!mapload)
-		if(requires_activation)
-			SSair.add_to_active(src, TRUE)
 
 		if(SSmapping.max_plane_offset)
 			var/turf/T = GET_TURF_ABOVE(src)

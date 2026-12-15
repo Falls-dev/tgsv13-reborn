@@ -40,6 +40,8 @@ type Data = {
   cellCharge: number;
   pressureLimit: number;
   valveOpen: BooleanLike;
+  hasValveTimer?: BooleanLike;
+  valveTimerRemaining?: number;
   holdingTank: HoldingTank;
   holdingTankLeakPressure: number;
   holdingTankFragPressure: number;
@@ -54,6 +56,8 @@ export const Canister = (props) => {
     holdingTank,
     pressureLimit,
     valveOpen,
+    hasValveTimer,
+    valveTimerRemaining,
     tankPressure,
     releasePressure,
     defaultReleasePressure,
@@ -68,7 +72,7 @@ export const Canister = (props) => {
   } = data;
 
   return (
-    <Window width={350} height={335}>
+    <Window width={350} height={hasValveTimer ? 365 : 335}>
       <Window.Content>
         <Flex direction="column" height="100%">
           <Flex.Item mb={1}>
@@ -186,6 +190,19 @@ export const Canister = (props) => {
                 <LabeledList.Item label="Cell Charge">
                   {cellCharge > 0 ? `${cellCharge}%` : 'Missing Cell'}
                 </LabeledList.Item>
+                {!!hasValveTimer && (
+                  <LabeledList.Item label="Valve Timer">
+                    <Button
+                      icon="clock"
+                      content={
+                        valveTimerRemaining
+                          ? 'Cancel (' + valveTimerRemaining + 's)'
+                          : 'Set timer'
+                      }
+                      onClick={() => act('valve_timer')}
+                    />
+                  </LabeledList.Item>
+                )}
                 {!!hasHypernobCrystal && (
                   <LabeledList.Item label="Reaction Suppression">
                     <Button

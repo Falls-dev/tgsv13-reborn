@@ -60,7 +60,6 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	var/list/explosion_throw_details
 
-	var/requires_activation //add to air processing after initialize?
 	var/changing_turf = FALSE
 
 	var/bullet_bounce_sound = 'sound/items/weapons/gun/general/mag_bullet_remove.ogg' //sound played when a shell casing is ejected ontop of the turf.
@@ -186,8 +185,6 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	if(!our_area.area_has_base_lighting && space_lit) //Only provide your own lighting if the area doesn't for you
 		add_overlay(GLOB.starlight_overlays[GET_TURF_PLANE_OFFSET(src) + 1])
 
-	if(requires_activation)
-		CALCULATE_ADJACENT_TURFS(src, KILL_EXCITED)
 
 	if (light_power && light_range)
 		update_light()
@@ -238,7 +235,6 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	LAZYCLEARLIST(blueprint_data)
 	flags_1 &= ~INITIALIZED_1
-	requires_activation = FALSE
 	..()
 
 	if(length(vis_contents))

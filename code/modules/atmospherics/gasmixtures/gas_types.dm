@@ -31,6 +31,8 @@
 	return to_return
 
 /proc/gas_id2path(id)
+	if(id == "hydrogen") // Support existing maps and saved gas strings.
+		id = GAS_HYDROGEN
 	var/list/meta_gas_id = GLOB.meta_gas_info[META_GAS_ID]
 	if(id in meta_gas_id)
 		return id
@@ -51,6 +53,15 @@
 	var/id = ""
 	var/specific_heat = 0
 	var/name = ""
+	var/molar_mass = 1
+	var/flags = NONE
+	var/oxidation_temperature
+	var/oxidation_rate = 1
+	var/fire_temperature
+	var/enthalpy = 0
+	var/fire_products
+	var/fire_burn_rate = 1
+	var/fire_radiation_released = 0
 	var/desc
 	///icon_state in icons/effects/atmospherics.dmi
 	var/gas_overlay = ""
@@ -73,23 +84,26 @@
 
 /datum/gas/oxygen
 	id = GAS_O2
-	specific_heat = 20
+	specific_heat = 30
 	name = "Oxygen"
 	rarity = 900
 	cargo_flags = GAS_PURCHASABLE
 	base_value = 0.2
 	desc = "The gas most life forms need to be able to survive. Also an oxidizer."
 	primary_color = "#0000ff"
+	molar_mass = 32
+	oxidation_temperature = T0C - 100
 
 /datum/gas/nitrogen
 	id = GAS_N2
-	specific_heat = 20
+	specific_heat = 30
 	name = "Nitrogen"
 	rarity = 1000
 	cargo_flags = GAS_PURCHASABLE
 	base_value = 0.1
 	desc = "A very common gas that used to pad artificial atmospheres to habitable pressure."
 	primary_color = "#ffff00"
+	molar_mass = 28
 
 /datum/gas/carbon_dioxide //what the fuck is this?
 	id = GAS_CO2
@@ -101,6 +115,9 @@
 	desc = "What the fuck is Carbon Dioxide?"
 	// desc = "A colorless, odorless gas commonly produced by respiration and combustion. Potentially dangerous when inhaled in high concentrations."
 	primary_color = COLOR_GRAY
+	molar_mass = 44
+	enthalpy = -393500
+	fusion_power = 3
 
 /datum/gas/plasma
 	id = GAS_PLASMA
@@ -113,10 +130,16 @@
 	base_value = 1.5
 	desc = "A flammable gas with many curious properties. Its research is one of Nanotrasen's primary objectives."
 	primary_color = "#ffc0cb"
+	molar_mass = 126
+	flags = GAS_FLAG_DANGEROUS|GAS_FLAG_IRRITANT
+	fire_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST
+	enthalpy = FIRE_PLASMA_ENERGY_RELEASED
+	fire_products = 0
+	fire_burn_rate = 1.4
 
 /datum/gas/water_vapor
 	id = GAS_WATER_VAPOR
-	specific_heat = 40
+	specific_heat = 75
 	name = "Water Vapor"
 	gas_overlay = "water_vapor"
 	moles_visible = MOLES_GAS_VISIBLE
@@ -126,6 +149,9 @@
 	base_value = 0.5
 	desc = "Water, in gas form. Makes floors slippery and washes items on them."
 	primary_color = "#b0c4de"
+	molar_mass = 18
+	flags = GAS_FLAG_DANGEROUS
+	enthalpy = -285800
 
 /datum/gas/hypernoblium
 	id = GAS_HYPER_NOBLIUM
@@ -153,6 +179,12 @@
 	desc = "A gas known to causes drowsiness, euphoria, and eventually unconsciousness. \
 		Commonly used as an anesthetic for surgical procedures, and occasionally, as a recreational drug."
 	primary_color = "#ffe4c4"
+	molar_mass = 44
+	flags = GAS_FLAG_DANGEROUS
+	oxidation_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST + 100
+	oxidation_rate = 0.5
+	enthalpy = 81600
+	fire_products = list(GAS_N2 = 1)
 
 /datum/gas/nitrium
 	id = GAS_NITRIUM
@@ -174,11 +206,17 @@
 	gas_overlay = "tritium"
 	moles_visible = MOLES_GAS_VISIBLE
 	cargo_flags = GAS_DANGEROUS | GAS_EXPORTABLE
-	fusion_power = 5
+	fusion_power = 1
 	rarity = 300
 	base_value = 2.5
 	desc = "A highly flammable and radioactive gas."
 	primary_color = "#32cd32"
+	molar_mass = 6
+	flags = GAS_FLAG_DANGEROUS
+	fire_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST - 50
+	fire_products = list(GAS_WATER_VAPOR = 1)
+	fire_burn_rate = 2
+	fire_radiation_released = 50
 
 /datum/gas/bz
 	id = GAS_BZ
@@ -190,6 +228,9 @@
 	base_value = 1.5
 	desc = "A powerful hallucinogenic nerve agent able to induce cognitive damage."
 	primary_color = "#9370db"
+	molar_mass = 337
+	flags = GAS_FLAG_DANGEROUS
+	enthalpy = FIRE_CARBON_ENERGY_RELEASED
 
 /datum/gas/pluoxium
 	id = GAS_PLUOXIUM
@@ -228,17 +269,23 @@
 	base_value = 5
 	desc = "A coolant gas. Primarily used for its endothermic reaction with oxygen."
 	primary_color = "#afeeee"
+	molar_mass = 408
 
 /datum/gas/hydrogen
 	id = GAS_HYDROGEN
-	specific_heat = 15
+	specific_heat = 10
 	name = "Hydrogen"
 	cargo_flags = GAS_DANGEROUS | GAS_EXPORTABLE
-	fusion_power = 2
+	fusion_power = 0
 	rarity = 600
 	base_value = 1
 	desc = "A highly flammable gas."
 	primary_color = "#ffffff"
+	molar_mass = 2
+	flags = GAS_FLAG_DANGEROUS
+	fire_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST - 50
+	fire_products = list(GAS_WATER_VAPOR = 1)
+	fire_burn_rate = 2
 
 /datum/gas/healium
 	id = GAS_HEALIUM
@@ -337,3 +384,144 @@
 /obj/effect/overlay/gas/Initialize(mapload)
 	. = ..()
 	SET_PLANE_W_SCALAR(src, initial(plane), plane_offset)
+
+/datum/gas/ammonia
+	id = GAS_AMMONIA
+	specific_heat = 100
+	name = "Ammonia"
+	desc = "A gas used in industrial processes and as a coolant."
+	gas_overlay = "nitrous_oxide"
+	moles_visible = MOLES_GAS_VISIBLE
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#b9a093"
+	molar_mass = 17
+	flags = GAS_FLAG_DANGEROUS|GAS_FLAG_IRRITANT
+	enthalpy = -46000
+	fire_products = list(GAS_N2 = 0.5, GAS_WATER_VAPOR = 1.5)
+	fire_burn_rate = (4 / 3)
+	fusion_power = 0
+
+/datum/gas/argon
+	id = GAS_ARGON
+	specific_heat = 20
+	name = "Argon"
+	desc = "An inert noble gas."
+	cargo_flags = GAS_PURCHASABLE
+	base_value = 0.5
+	primary_color = "#9676bb"
+	molar_mass = 40
+	oxidation_rate = -1
+
+/datum/gas/carbon_monoxide
+	id = GAS_CO
+	specific_heat = 30
+	name = "Carbon Monoxide"
+	desc = "A colorless gas produced by incomplete combustion."
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#575861"
+	molar_mass = 28
+	flags = GAS_FLAG_DANGEROUS
+	enthalpy = -110500
+	fire_products = list(GAS_CO2 = 1)
+	fire_burn_rate = 2
+	fusion_power = 0
+
+/datum/gas/chlorine
+	id = GAS_CHLORINE
+	specific_heat = 30
+	name = "Chlorine"
+	desc = "A yellow-green gas."
+	gas_overlay = "nitrous_oxide"
+	moles_visible = MOLES_GAS_VISIBLE * 5
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#fffb89"
+	molar_mass = 69
+	flags = GAS_FLAG_DANGEROUS|GAS_FLAG_IRRITANT
+	oxidation_temperature = T0C - 100
+	oxidation_rate = 0.5
+	fusion_power = 0
+
+/datum/gas/hydrogen_chloride
+	id = GAS_HYDROGEN_CHLORIDE
+	specific_heat = 40
+	name = "Hydrogen Chloride"
+	desc = "An acidic gas with a sharp odor."
+	gas_overlay = "nitrous_oxide"
+	moles_visible = MOLES_GAS_VISIBLE * 2
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#5bfd45"
+	molar_mass = 36
+	flags = GAS_FLAG_DANGEROUS|GAS_FLAG_IRRITANT
+	fire_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST
+	enthalpy = 63000
+	fire_products = list(GAS_CHLORINE = 1, GAS_WATER_VAPOR = 0.5)
+	fire_burn_rate = 2
+	fusion_power = 0
+
+/datum/gas/methane
+	id = GAS_METHANE
+	specific_heat = 35
+	name = "Methane"
+	desc = "A fuel gas used in thrusters and stoves."
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#df9d61"
+	molar_mass = 16
+	flags = GAS_FLAG_DANGEROUS
+	fire_temperature = FIRE_MINIMUM_TEMPERATURE_TO_EXIST - 50
+	enthalpy = -74600
+	fire_products = list(GAS_WATER_VAPOR = 2, GAS_CO2 = 1)
+	fire_burn_rate = 0.5
+	fusion_power = 0
+
+/datum/gas/ozone
+	id = GAS_O3
+	specific_heat = 30
+	name = "Ozone"
+	desc = "A reactive form of oxygen."
+	gas_overlay = "water_vapor"
+	moles_visible = MOLES_GAS_VISIBLE
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#a1a1e6"
+	molar_mass = 48
+	oxidation_temperature = T0C - 100
+	oxidation_rate = 1.5
+	enthalpy = 142000
+
+/datum/gas/sulfur_dioxide
+	id = GAS_SO2
+	specific_heat = 22
+	name = "Sulfur Dioxide"
+	desc = "A gas emitted by volcanoes."
+	gas_overlay = "generic"
+	moles_visible = MOLES_GAS_VISIBLE * 60
+	cargo_flags = GAS_PURCHASABLE | GAS_DANGEROUS
+	base_value = 0.5
+	primary_color = "#d4cb28"
+	molar_mass = 64
+	flags = GAS_FLAG_DANGEROUS|GAS_FLAG_IRRITANT
+	enthalpy = -296800
+
+
+/datum/auxgm
+	var/list/datums = list()
+	var/list/typepaths = list()
+	var/list/overlays = list()
+
+/datum/auxgm/New()
+	for(var/gas_path in subtypesof(/datum/gas))
+		var/datum/gas/gas = new gas_path
+		datums[gas.id] = gas
+		typepaths[gas.id] = gas_path
+
+/datum/auxgm/proc/register_overlay(datum/gas/gas)
+	var/list/gas_overlays = GLOB.meta_gas_info[META_GAS_OVERLAY][gas.type]
+	if(length(gas_overlays))
+		overlays[gas.id] = gas_overlays[1]
+
+GLOBAL_DATUM_INIT(gas_data, /datum/auxgm, new)

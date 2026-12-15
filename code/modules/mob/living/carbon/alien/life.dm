@@ -17,10 +17,9 @@
 
 	var/plasma_used = 0
 	var/plas_detect_threshold = 0.02
-	var/breath_pressure = (breath.total_moles()*R_IDEAL_GAS_EQUATION*breath.temperature)/BREATH_VOLUME
-	var/list/breath_moles = breath.moles
+	var/breath_pressure = (breath.total_moles()*R_IDEAL_GAS_EQUATION*breath.return_temperature())/BREATH_VOLUME
+	var/list/breath_moles = breath.get_gas_amounts()
 
-	breath.assert_gases(/datum/gas/plasma, /datum/gas/oxygen)
 
 	//Partial pressure of the plasma in our breath
 	var/plasma_pp = (breath_moles[/datum/gas/plasma] / breath.total_moles()) * breath_pressure
@@ -35,10 +34,9 @@
 		clear_alert(ALERT_XENO_PLASMA)
 
 	//Breathe in plasma and out oxygen
-	breath_moles[/datum/gas/plasma] -= plasma_used
-	breath_moles[/datum/gas/oxygen] += plasma_used
+	breath.adjust_gas(/datum/gas/plasma, -(plasma_used))
+	breath.adjust_gas(/datum/gas/oxygen, plasma_used)
 
-	breath.garbage_collect()
 
 	//BREATH TEMPERATURE
 	handle_breath_temperature(breath)

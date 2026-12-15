@@ -156,14 +156,16 @@
 	// Breath may be null, so use a fallback "empty breath" for convenience.
 	if(!breath)
 		/// Fallback "empty breath" for convenience.
-		var/static/datum/gas_mixture/immutable/empty_breath = new(BREATH_VOLUME)
+		var/static/datum/gas_mixture/immutable/empty_breath
+		if(!empty_breath)
+			empty_breath = new(BREATH_VOLUME)
+			empty_breath.mark_immutable()
 		breath = empty_breath
 
 	// Ensure gas volumes are present.
-	breath.assert_gases(/datum/gas/bz, /datum/gas/carbon_dioxide, /datum/gas/freon, /datum/gas/plasma, /datum/gas/pluoxium, /datum/gas/miasma, /datum/gas/nitrous_oxide, /datum/gas/nitrium, /datum/gas/oxygen)
 
 	/// The list of gases in the breath.
-	var/list/breath_moles = breath.moles
+	var/list/breath_moles = breath.get_gas_amounts()
 	/// Indicates if there are moles of gas in the breath.
 	var/has_moles = breath.total_moles() != 0
 
@@ -235,7 +237,7 @@
 	// Behaves like Oxygen with 8X efficacy, but metabolizes into a reagent.
 	if(pluoxium_pp)
 		// Inhale Pluoxium. Exhale nothing.
-		breath_moles[/datum/gas/pluoxium] = 0
+		breath.set_gas(/datum/gas/pluoxium, 0)
 		// Metabolize to reagent.
 		if(pluoxium_pp > gas_stimulation_min)
 			var/existing = reagents.get_reagent_amount(/datum/reagent/pluoxium)
@@ -262,8 +264,8 @@
 				adjust_oxy_loss(-5)
 	// Exhale equivalent amount of CO2.
 	if(o2_pp)
-		breath_moles[/datum/gas/oxygen] -= oxygen_used
-		breath_moles[/datum/gas/carbon_dioxide] += oxygen_used
+		breath.adjust_gas(/datum/gas/oxygen, -(oxygen_used))
+		breath.adjust_gas(/datum/gas/carbon_dioxide, oxygen_used)
 
 	//-- CARBON DIOXIDE --//
 	// Maximum CO2 effects. "Too much CO2!"
@@ -394,7 +396,6 @@
 	if(has_moles)
 		handle_breath_temperature(breath)
 
-	breath.garbage_collect()
 
 /// Applies suffocation side-effects to a given Human, scaling based on ratio of required pressure VS "true" pressure.
 /// If pressure is greater than 0, the return value will represent the amount of gas successfully breathed.
@@ -430,7 +431,7 @@
 /// Fourth and final link in a breath chain
 /mob/living/carbon/proc/handle_breath_temperature(datum/gas_mixture/breath)
 	// The air you breathe out should match your body temperature
-	breath.temperature = bodytemperature
+	breath.set_temperature(bodytemperature)
 
 /// Attempts to take a breath from the external or internal air tank.
 /mob/living/carbon/proc/get_breath_from_internal(volume_needed)

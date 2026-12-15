@@ -219,14 +219,14 @@
 	//Internal Fusion gases
 	var/list/fusion_gasdata = list()
 	if(connected_core.internal_fusion.total_moles())
-		for(var/gas_type in connected_core.internal_fusion.moles)
+		for(var/gas_type in connected_core.internal_fusion.get_gas_amounts())
 			var/datum/gas/gas = gas_type
 			fusion_gasdata.Add(list(list(
 			"id"= initial(gas.id),
-			"amount" = round(connected_core.internal_fusion.moles[gas], 0.01),
+			"amount" = round(connected_core.internal_fusion.get_moles(gas), 0.01),
 			)))
 	else
-		for(var/gas_type in connected_core.internal_fusion.moles)
+		for(var/gas_type in connected_core.internal_fusion.get_gas_amounts())
 			var/datum/gas/gas = gas_type
 			fusion_gasdata.Add(list(list(
 				"id"= initial(gas.id),
@@ -235,14 +235,14 @@
 	//Moderator gases
 	var/list/moderator_gasdata = list()
 	if(connected_core.moderator_internal.total_moles())
-		for(var/gas_type in connected_core.moderator_internal.moles)
+		for(var/gas_type in connected_core.moderator_internal.get_gas_amounts())
 			var/datum/gas/gas = gas_type
 			moderator_gasdata.Add(list(list(
 			"id"= initial(gas.id),
-			"amount" = round(connected_core.moderator_internal.moles[gas], 0.01),
+			"amount" = round(connected_core.moderator_internal.get_moles(gas), 0.01),
 			)))
 	else
-		for(var/gas_type in connected_core.moderator_internal.moles)
+		for(var/gas_type in connected_core.moderator_internal.get_gas_amounts())
 			var/datum/gas/gas = gas_type
 			moderator_gasdata.Add(list(list(
 				"id"= initial(gas.id),
@@ -296,7 +296,7 @@
 			"enabled" = (path in connected_core.moderator_scrubbing)
 		))
 
-	data["cooling_volume"] = connected_core.airs[1].volume
+	data["cooling_volume"] = connected_core.airs[1].return_volume()
 	data["mod_filtering_rate"] = connected_core.moderator_filtering_rate
 
 	return data
@@ -375,7 +375,7 @@
 		if("cooling_volume")
 			var/cooling_volume = text2num(params["cooling_volume"])
 			if(cooling_volume != null)
-				connected_core.airs[1].volume = clamp(cooling_volume, 50, 2000)
+				connected_core.airs[1].set_volume(clamp(cooling_volume, 50, 2000))
 				. = TRUE
 
 /obj/machinery/hypertorus/corner

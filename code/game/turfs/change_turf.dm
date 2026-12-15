@@ -15,7 +15,6 @@ GLOBAL_LIST_INIT(blacklisted_automated_baseturfs, typecacheof(list(
 
 	if(turf_type)
 		var/turf/new_turf = ChangeTurf(turf_type, baseturf_type, flags)
-		SSair.remove_from_active(new_turf)
 		CALCULATE_ADJACENT_TURFS(new_turf, KILL_EXCITED)
 
 /turf/proc/copyTurf(turf/copy_to_turf, copy_air = FALSE, flags = null)
@@ -220,28 +219,14 @@ GLOBAL_LIST_INIT(blacklisted_automated_baseturfs, typecacheof(list(
 	if ((flags & CHANGETURF_INHERIT_AIR) && ispath(path, /turf/open))
 		var/datum/gas_mixture/stashed_air = new()
 		stashed_air.copy_from(air)
-		var/stashed_state = excited
-		var/datum/excited_group/stashed_group = excited_group
-		. = ..() //If path == type this will return us, don't bank on making a new type
-		if (!.) // changeturf failed or didn't do anything
-			return
+		. = ..()
 		var/turf/open/new_turf = .
-		new_turf.air.copy_from(stashed_air)
-		new_turf.excited = stashed_state
-		new_turf.excited_group = stashed_group
-		#ifdef VISUALIZE_ACTIVE_TURFS
-		if(stashed_state)
-			new_turf.add_atom_colour(COLOR_VIBRANT_LIME, TEMPORARY_COLOUR_PRIORITY)
-		#endif
-		if(stashed_group)
-			if(stashed_group.should_display || SSair.display_all_groups)
-				stashed_group.display_turf(new_turf)
-	else
-		if(excited || excited_group)
-			SSair.remove_from_active(src) //Clean up wall excitement, and refresh excited groups
-		if(ispath(path, /turf/closed) || ispath(path, /turf/cordon))
-			flags |= CHANGETURF_RECALC_ADJACENT
-		return ..()
+		if(istype(new_turf) && new_turf.air)
+			new_turf.air.copy_from(stashed_air)
+		return
+	if(ispath(path, /turf/closed) || ispath(path, /turf/cordon))
+		flags |= CHANGETURF_RECALC_ADJACENT
+	return ..()
 
 //If you modify this function, ensure it works correctly with lateloaded map templates.
 /turf/proc/AfterChange(flags, oldType) //called after a turf has been replaced in ChangeTurf()
@@ -249,8 +234,6 @@ GLOBAL_LIST_INIT(blacklisted_automated_baseturfs, typecacheof(list(
 	nav_dirty()
 	if(flags & CHANGETURF_RECALC_ADJACENT)
 		immediate_calculate_adjacent_turfs()
-		if(ispath(oldType, /turf/closed) && isopenturf(src))
-			SSair.add_to_active(src)
 	else //In effect, I want closed turfs to make their tile active when sheered, but we need to queue it since they have no adjacent turfs
 		CALCULATE_ADJACENT_TURFS(src, (ispath(oldType, /turf/closed) && isopenturf(src) ? MAKE_ACTIVE : NORMAL_TURF))
 
@@ -279,21 +262,18 @@ GLOBAL_LIST_INIT(blacklisted_automated_baseturfs, typecacheof(list(
 		//"borrowing" this code from merge(), I need to play with the temp portion. Lets expand it out
 		//temperature = (giver.temperature * giver_heat_capacity + temperature * self_heat_capacity) / combined_heat_capacity
 		var/capacity = mix.heat_capacity()
-		energy += mix.temperature * capacity
+		energy += mix.return_temperature() * capacity
 		heat_cap += capacity
 
-		for(var/giver_id, amount in mix.moles)
+		for(var/giver_id, amount in mix.get_gas_amounts())
 			total.adjust_gas(giver_id, amount)
 
-	total.temperature = energy / heat_cap
-	var/list/cached_total_moles = total.moles
-	for(var/id in cached_total_moles)
-		cached_total_moles[id] /= turflen
+	total.set_temperature(energy / heat_cap)
+	total.divide(turflen)
 
 	for(var/turf/open/turf in turf_list)
 		turf.air.copy_from(total)
 		turf.update_visuals()
-		SSair.add_to_active(turf)
 
 /// Attempts to replace a tile with lattice. Amount is the amount of tiles to scrape away.
 /turf/proc/attempt_lattice_replacement(amount = 2)

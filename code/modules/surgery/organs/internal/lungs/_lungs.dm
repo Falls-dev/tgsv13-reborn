@@ -40,7 +40,7 @@
 
 	/// Gas mixture to breath out when we're done processing a breath
 	/// Will get emptied out when it's all done
-	var/datum/gas_mixture/immutable/breath_out
+	var/datum/gas_mixture/breath_out
 
 	//Breath damage
 	//These thresholds are checked against what amounts to total_mix_pressure * (gas_type_mols/total_mols)
@@ -136,6 +136,8 @@
 	add_gas_reaction(/datum/gas/pluoxium, while_present = PROC_REF(consume_pluoxium))
 	// We treat a mole of ploux as 8 moles of oxygen
 	add_gas_relationship(/datum/gas/pluoxium, /datum/gas/oxygen, 8)
+	add_gas_relationship(/datum/gas/ozone, /datum/gas/oxygen, -0.7)
+	add_gas_relationship(/datum/gas/argon, /datum/gas/oxygen, -1)
 	if(safe_nitro_min)
 		add_gas_reaction(/datum/gas/nitrogen, always = PROC_REF(breathe_nitro))
 	if(safe_co2_max)
@@ -173,14 +175,16 @@
 	. = ..()
 	// This is very "manual" I realize, but it's useful to ensure cleanup for gases we're removing happens
 	// Avoids stuck alerts and such
-	var/static/datum/gas_mixture/immutable/dummy = new(BREATH_VOLUME)
+	var/static/datum/gas_mixture/immutable/dummy
+	if(!dummy)
+		dummy = new(BREATH_VOLUME)
+		dummy.mark_immutable()
 	for(var/gas_id, partial_pressure in last_partial_pressures)
 		var/on_loss = breath_lost[gas_id]
 		if(!on_loss)
 			continue
 
 		call(src, on_loss)(organ_owner, dummy, partial_pressure)
-	dummy.garbage_collect()
 
 /**
  * Tells the lungs to pay attention to the passed in gas type
@@ -245,7 +249,7 @@
 		// Not safe to check the old pp because of can_breath_vacuum
 		breather.throw_alert(ALERT_NOT_ENOUGH_OXYGEN, /atom/movable/screen/alert/not_enough_oxy)
 
-		var/gas_breathed = handle_suffocation(breather, o2_pp, safe_oxygen_min, breath.moles[/datum/gas/oxygen])
+		var/gas_breathed = handle_suffocation(breather, o2_pp, safe_oxygen_min, breath.get_moles(/datum/gas/oxygen))
 		if(o2_pp)
 			breathe_gas_volume(breath, /datum/gas/oxygen, /datum/gas/carbon_dioxide, volume = gas_breathed)
 		return
@@ -269,7 +273,7 @@
 			return BREATH_LOST
 		return
 
-	var/ratio = (breath.moles[/datum/gas/oxygen] / safe_oxygen_max) * 10
+	var/ratio = (breath.get_moles(/datum/gas/oxygen) / safe_oxygen_max) * 10
 	breather.apply_damage(clamp(ratio, oxy_breath_dam_min, oxy_breath_dam_max), oxy_damage_type, damage_flags = DAMAGE_SPREAD)
 	if(!HAS_TRAIT(breather, TRAIT_ANOSMIA))
 		breather.throw_alert(ALERT_TOO_MUCH_OXYGEN, /atom/movable/screen/alert/too_much_oxy)
@@ -297,7 +301,7 @@
 		// Not safe to check the old pp because of can_breath_vacuum
 		if(!HAS_TRAIT(breather, TRAIT_ANOSMIA))
 			breather.throw_alert(ALERT_NOT_ENOUGH_NITRO, /atom/movable/screen/alert/not_enough_nitro)
-		var/gas_breathed = handle_suffocation(breather, nitro_pp, safe_nitro_min, breath.moles[/datum/gas/nitrogen])
+		var/gas_breathed = handle_suffocation(breather, nitro_pp, safe_nitro_min, breath.get_moles(/datum/gas/nitrogen))
 		if(nitro_pp)
 			breathe_gas_volume(breath, /datum/gas/nitrogen, /datum/gas/carbon_dioxide, volume = gas_breathed)
 		return
@@ -352,7 +356,7 @@
 		if(!HAS_TRAIT(breather, TRAIT_ANOSMIA))
 			breather.throw_alert(ALERT_NOT_ENOUGH_PLASMA, /atom/movable/screen/alert/not_enough_plas)
 		// Breathe insufficient amount of Plasma, exhale CO2.
-		var/gas_breathed = handle_suffocation(breather, plasma_pp, safe_plasma_min, breath.moles[/datum/gas/plasma])
+		var/gas_breathed = handle_suffocation(breather, plasma_pp, safe_plasma_min, breath.get_moles(/datum/gas/plasma))
 		if(plasma_pp)
 			breathe_gas_volume(breath, /datum/gas/plasma, /datum/gas/carbon_dioxide, volume = gas_breathed)
 		return
@@ -377,7 +381,7 @@
 		if(!HAS_TRAIT(breather, TRAIT_ANOSMIA))
 			breather.throw_alert(ALERT_TOO_MUCH_PLASMA, /atom/movable/screen/alert/too_much_plas)
 
-	var/ratio = (breath.moles[/datum/gas/plasma] / safe_plasma_max) * 10
+	var/ratio = (breath.get_moles(/datum/gas/plasma) / safe_plasma_max) * 10
 	breather.apply_damage(clamp(ratio, plas_breath_dam_min, plas_breath_dam_max), plas_damage_type, damage_flags = DAMAGE_SPREAD)
 	breather.adjust_organ_loss(ORGAN_SLOT_LUNGS, clamp(plasma_pp * 0.5, MIN_TOXIC_GAS_LUNG_DAMAGE, MAX_TOXIC_GAS_LUNG_DAMAGE))
 	if(prob(plasma_pp))
@@ -647,7 +651,10 @@
 
 	// If the breath is falsy or "null", we can use the backup empty_breath.
 	if(!breath)
-		var/static/datum/gas_mixture/immutable/empty_breath = new(BREATH_VOLUME)
+		var/static/datum/gas_mixture/immutable/empty_breath
+		if(!empty_breath)
+			empty_breath = new(BREATH_VOLUME)
+			empty_breath.mark_immutable()
 		breath = empty_breath
 
 	// Indicates if there are moles of gas in the breath.
@@ -672,9 +679,10 @@
 		breather.failed_last_breath = TRUE
 
 	// The list of gases in the breath.
-	var/list/breath_moles = breath.moles
+	var/list/breath_moles = breath.get_gas_amounts()
 	// Copy the breath's temperature into breath_out to avoid cooling the output breath down unfairly
-	breath_out.temperature = breath.temperature
+	breath_out.clear()
+	breath_out.set_temperature(breath.return_temperature())
 
 	var/old_euphoria = (n2o_euphoria == EUPHORIA_ACTIVE || healium_euphoria == EUPHORIA_ACTIVE)
 
@@ -730,6 +738,7 @@
 
 		call(src, on_loss)(breather, breath, partial_pressure)
 
+	handle_irritating_gases(breather, breath, partial_pressures)
 	src.last_partial_pressures = partial_pressures
 
 	// Handle chemical euphoria mood event, caused by gases such as N2O or healium.
@@ -744,23 +753,43 @@
 		// Merge breath_out into breath. They're kept seprerate before now to ensure stupid like, order of operations shit doesn't happen
 		// But that time has passed
 		breath.merge(breath_out)
-		// Resets immutable gas_mixture to empty.
-		breath_out.garbage_collect()
 
-	breath.garbage_collect()
 	// Returning FALSE indicates the breath failed.
 	if(!breather.failed_last_breath)
 		return TRUE
+
+/// Applies the Celadon irritant gases after mask filtration and ordinary breathing.
+/obj/item/organ/lungs/proc/handle_irritating_gases(mob/living/carbon/breather, datum/gas_mixture/breath, alist/partial_pressures)
+	var/static/alist/irritants = alist(
+		/datum/gas/chlorine = list(20, 5, 8, /datum/reagent/chlorine),
+		/datum/gas/hydrogen_chloride = list(20, 10, 4),
+		/datum/gas/sulfur_dioxide = list(40, 5, 8),
+		/datum/gas/ozone = list(40, 5, 0),
+		/datum/gas/ammonia = list(10, 5, 8, /datum/reagent/ammonia),
+	)
+	for(var/gas in irritants)
+		var/pressure = partial_pressures[gas]
+		if(pressure <= 0)
+			continue
+		var/list/effect = irritants[gas]
+		if(pressure > effect[1])
+			breather.emote("gasp")
+			breather.adjust_oxy_loss(effect[2])
+		else if(effect[3])
+			breather.adjust_oxy_loss(round(pressure / effect[3]))
+		if(length(effect) >= 4 && breath.get_moles(gas) > MOLAR_ACCURACY)
+			breather.reagents?.add_reagent(effect[4], 1)
+		breathe_gas_volume(breath, gas)
 
 /// Remove gas from breath. If output_gas is given, transfers the removed gas to the lung's gas_mixture.
 /// Removes 100% of the given gas type unless given a volume argument.
 /// Returns the amount of gas theoretically removed.
 /obj/item/organ/lungs/proc/breathe_gas_volume(datum/gas_mixture/breath, remove_id, exchange_id = null, volume = INFINITY)
-	var/list/breath_moles = breath.moles
+	var/list/breath_moles = breath.get_gas_amounts()
 	volume = min(volume, breath_moles[remove_id])
-	breath_moles[remove_id] -= volume
+	breath.adjust_gas(remove_id, -(volume))
 	if(exchange_id)
-		breath_out.moles[exchange_id] += volume
+		breath_out.adjust_gas(exchange_id, volume)
 	return volume
 
 /// Applies suffocation side-effects to a given Human, scaling based on ratio of required pressure VS "true" pressure.
@@ -792,8 +821,8 @@
 	return .
 
 /obj/item/organ/lungs/proc/handle_breath_temperature(datum/gas_mixture/breath, mob/living/carbon/human/breather) // called by human/life, handles temperatures
-	var/breath_temperature = breath.temperature
-	breath.temperature = breather.bodytemperature // The air you breathe out should match your body temperature
+	var/breath_temperature = breath.return_temperature()
+	breath.set_temperature(breather.bodytemperature) // The air you breathe out should match your body temperature
 
 	if((breath_temperature > cold_level_1_threshold) || (breath_temperature < heat_level_1_threshold))
 		return // safe air that isn't too hot or cold
@@ -974,8 +1003,8 @@
 
 /obj/item/organ/lungs/slime/check_breath(datum/gas_mixture/breath, mob/living/carbon/human/breather_slime)
 	. = ..()
-	if (breath?.moles[/datum/gas/plasma])
-		var/plasma_pp = breath.get_breath_partial_pressure(breath.moles[/datum/gas/plasma])
+	if (breath?.get_moles(/datum/gas/plasma))
+		var/plasma_pp = breath.get_breath_partial_pressure(breath.get_moles(/datum/gas/plasma))
 		breather_slime.adjust_blood_volume(0.2 * plasma_pp) // 10/s when breathing literally nothing but plasma, which will suffocate you.
 
 /obj/item/organ/lungs/smoker_lungs
@@ -1073,16 +1102,8 @@
 	// Take a "breath" of the air
 	var/datum/gas_mixture/breath = volumed_mix.remove(volumed_mix.total_moles() * BREATH_PERCENTAGE)
 
-	var/list/breath_moles = breath.moles
+	var/list/breath_moles = breath.get_gas_amounts()
 
-	breath.assert_gases(
-		/datum/gas/oxygen,
-		/datum/gas/plasma,
-		/datum/gas/carbon_dioxide,
-		/datum/gas/nitrogen,
-		/datum/gas/bz,
-		/datum/gas/miasma,
-	)
 
 	var/oxygen_pp = breath.get_breath_partial_pressure(breath_moles[/datum/gas/oxygen])
 	var/nitrogen_pp = breath.get_breath_partial_pressure(breath_moles[/datum/gas/nitrogen])
@@ -1170,7 +1191,7 @@
 
 /// H2O electrolysis
 /obj/item/organ/lungs/ethereal/proc/consume_water(mob/living/carbon/breather, datum/gas_mixture/breath, h2o_pp, old_h2o_pp)
-	var/gas_breathed = breath.moles[/datum/gas/water_vapor]
+	var/gas_breathed = breath.get_moles(/datum/gas/water_vapor)
 	breath.adjust_gas(/datum/gas/water_vapor, -gas_breathed)
 	var/list/new_gases = list(/datum/gas/oxygen = gas_breathed, /datum/gas/hydrogen = gas_breathed * 2)
 	breath_out.adjust_multiple_gases(new_gases)

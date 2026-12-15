@@ -224,6 +224,7 @@ Temporary Items
 
 # Built auxtools libraries and intermediate files
 aux*.dll
+!/auxmos.dll
 libaux*.so
 *.pdb
 

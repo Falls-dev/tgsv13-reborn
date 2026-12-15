@@ -25,7 +25,7 @@
 		exposed_temperature = TCMB
 		CRASH("[src].hotspot_expose() called with exposed_temperature < [TCMB]")
 	//If the air doesn't exist we just return false
-	var/cached_moles = air?.moles
+	var/cached_moles = air?.get_gas_amounts()
 	if(!cached_moles)
 		return
 
@@ -55,7 +55,6 @@
 		((exposed_temperature < FREON_MAXIMUM_BURN_TEMPERATURE) && freon_threshold))
 
 		new /obj/effect/hotspot(src, exposed_volume * 25, exposed_temperature)
-		SSair.add_to_active(src)
 
 /**
  * Hotspot objects interfaces with the temperature of turf gasmixtures while also providing visual effects.
@@ -144,8 +143,6 @@
 		playsound(our_turf, 'sound/effects/fire_puff.ogg', 30)
 		COOLDOWN_START(our_turf, fire_puff_cooldown, 5 SECONDS)
 
-	// Remove just_spawned protection if no longer processing the parent cell
-	just_spawned = (our_turf.current_cycle < SSair.times_fired)
 	update_color()
 
 /obj/effect/hotspot/set_smoothed_icon_state(new_junction)
@@ -190,19 +187,20 @@
 		reference = location.air // Our color and volume will depend on the turf's gasmix
 	//Active mode
 	else
-		var/datum/gas_mixture/affected = location.air.remove_ratio(volume/location.air.volume)
+		var/datum/gas_mixture/affected = location.air.remove_ratio(volume/location.air.return_volume())
 		if(affected) //in case volume is 0
 			reference = affected // Our color and volume will depend on this small sparked gasmix
-			affected.temperature = temperature
+			affected.set_temperature(temperature)
 			affected.react(src)
 			location.assume_air(affected)
 
 	if(reference)
-		volume = 0
 		var/list/cached_results = reference.reaction_results
+		volume = (cached_results["fire"] || 0) * FIRE_GROWTH_RATE
 		for (var/reaction in SSair.hotspot_reactions)
 			volume += cached_results[reaction] * FIRE_GROWTH_RATE
-		temperature = reference.temperature
+		temperature = reference.return_temperature()
+		location.temperature_expose(location.air, location.air.return_temperature())
 
 	// Handles the burning of atoms.
 	if(cold_fire)
@@ -278,7 +276,7 @@
 	color = list(LERP(0.3, 1, 1-greyscale_fire) * heat_r,0.3 * heat_g * greyscale_fire,0.3 * heat_b * greyscale_fire, 0.59 * heat_r * greyscale_fire,LERP(0.59, 1, 1-greyscale_fire) * heat_g,0.59 * heat_b * greyscale_fire, 0.11 * heat_r * greyscale_fire,0.11 * heat_g * greyscale_fire,LERP(0.11, 1, 1-greyscale_fire) * heat_b, 0,0,0)
 	alpha = heat_a
 
-#define INSUFFICIENT(path) (!location.air.moles[path] || location.air.moles[path] < 0.5)
+#define INSUFFICIENT(path) (!location.air.get_moles(path) || location.air.get_moles(path) < 0.5)
 
 /**
  * Regular process proc for hotspots governed by the controller.
@@ -296,9 +294,6 @@
 	if(!istype(location))
 		qdel(src)
 		return
-
-	if(location.excited_group)
-		location.excited_group.reset_cooldowns()
 
 	cold_fire = FALSE
 	if(temperature <= FREON_MAXIMUM_BURN_TEMPERATURE)
@@ -321,10 +316,10 @@
 			location.burn_tile()
 
 		//Possible spread due to radiated heat.
-		if(location.air.temperature > FIRE_MINIMUM_TEMPERATURE_TO_SPREAD || cold_fire)
-			var/radiated_temperature = location.air.temperature*FIRE_SPREAD_RADIOSITY_SCALE
+		if(location.air.return_temperature() > FIRE_MINIMUM_TEMPERATURE_TO_SPREAD || cold_fire)
+			var/radiated_temperature = location.air.return_temperature()*FIRE_SPREAD_RADIOSITY_SCALE
 			if(cold_fire)
-				radiated_temperature = location.air.temperature * COLD_FIRE_SPREAD_RADIOSITY_SCALE
+				radiated_temperature = location.air.return_temperature() * COLD_FIRE_SPREAD_RADIOSITY_SCALE
 			for(var/t in location.atmos_adjacent_turfs)
 				var/turf/open/T = t
 				if(!T.active_hotspot)

@@ -1,5 +1,3 @@
-GLOBAL_LIST_EMPTY(active_turfs_startlist)
-
 GLOBAL_VAR(round_id)
 GLOBAL_PROTECT(round_id)
 
