@@ -31,3 +31,7 @@ export CUTTER_REPO=spacestation13/hypnagogic
 #hypnagogic git tag
 export CUTTER_VERSION=v5.0.1
 
+# Auxmos release used by the atmospherics runtime.
+export AUXMOS_REPO=shiptest-ss13/auxmos
+export AUXMOS_VERSION=v2.5.5.3
+export AUXMOS_LINUX_SHA256=4d7d9221974536df35cd6f1649f22bec849d24477b5d8f15677092cb1b46317c

@@ -16,7 +16,7 @@
 		return FALSE
 
 	file_storing.computer = src
-	used_capacity += file_storing.size
+	system_drive.used_space += file_storing.size
 	SEND_SIGNAL(file_storing, COMSIG_COMPUTER_FILE_STORE, src, user)
 	SEND_SIGNAL(src, COMSIG_MODULAR_COMPUTER_FILE_STORE, file_storing, user)
 	return TRUE
@@ -38,7 +38,7 @@
 		program_file.kill_program()
 
 	stored_files.Remove(file_removing)
-	used_capacity -= file_removing.size
+	system_drive.used_space -= file_removing.size
 	SEND_SIGNAL(src, COMSIG_MODULAR_COMPUTER_FILE_DELETE, file_removing)
 	SEND_SIGNAL(file_removing, COMSIG_COMPUTER_FILE_DELETE, src)
 	qdel(file_removing)
@@ -53,7 +53,7 @@
 /obj/item/modular_computer/proc/can_store_file(datum/computer_file/file)
 	if(!file || !istype(file))
 		return FALSE
-	if(file in stored_files)
+	if(!system_drive?.check_functionality() || file in stored_files)
 		return FALSE
 	if(find_file_by_name(file.filename))
 		return FALSE
@@ -61,7 +61,7 @@
 	// BYOND is acting weird with numbers above 999 in loops (infinite loop prevention)
 	if(stored_files.len >= 999)
 		return FALSE
-	if((used_capacity + file.size) > max_capacity)
+	if((system_drive.used_space + file.size) > system_drive.capacity)
 		return FALSE
 	if(!file.can_store_file(src))
 		return FALSE

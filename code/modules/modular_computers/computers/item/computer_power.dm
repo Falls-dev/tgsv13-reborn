@@ -37,6 +37,9 @@
 ///Charge depends on whether the PC is on, and what programs are running/idle on it.
 /obj/item/modular_computer/proc/handle_power(seconds_per_tick)
 	var/power_usage = screen_on ? base_active_power_usage : base_idle_power_usage
+	power_usage += processor_board.power_usage + system_drive.power_usage
+	if(network_card?.check_functionality())
+		power_usage += network_card.power_usage
 	if(light_on)
 		power_usage *= FLASHLIGHT_DRAIN_MULTIPLIER
 	if(active_program)
@@ -47,6 +50,7 @@
 		if(open_programs in idle_threads)
 			power_usage += (open_programs.power_cell_use / 2)
 
+	last_power_usage = power_usage
 	if(use_energy(power_usage * seconds_per_tick))
 		return TRUE
 	power_failure()

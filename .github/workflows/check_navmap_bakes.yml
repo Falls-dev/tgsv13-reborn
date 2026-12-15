@@ -59,6 +59,10 @@ jobs:
         if: steps.maps.outputs.maps != '[]'
         run: bash tools/ci/install_rust_g.sh
 
+      - name: Install Auxmos
+        if: steps.maps.outputs.maps != '[]'
+        run: bash tools/ci/install_auxmos.sh
+
       - name: Install DreamLuau
         if: steps.maps.outputs.maps != '[]'
         run: bash tools/ci/install_dreamluau.sh

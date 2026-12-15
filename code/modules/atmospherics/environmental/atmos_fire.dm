@@ -10,7 +10,19 @@
 /atom/proc/temperature_expose(datum/gas_mixture/air, exposed_temperature, exposed_volume)
 	return null
 
+/// Called by Auxmos after native combustion. Pipe and hotspot samples are not turf fires.
+/proc/fire_expose(turf/open/location, datum/gas_mixture/air, temperature)
+	if(!istype(location) || temperature <= FIRE_MINIMUM_TEMPERATURE_TO_EXIST)
+		return
+	location.hotspot_expose(temperature, CELL_VOLUME)
+	location.temperature_expose(air, temperature)
 
+/// Called by Auxmos for radioactive combustion. Apply the local radiation range and threshold.
+/proc/radiation_burn(turf/open/location, released_energy)
+	if(!istype(location) || released_energy <= TRITIUM_RADIATION_RELEASE_THRESHOLD || !prob(10))
+		return
+	var/fuel_equivalent = released_energy / FIRE_TRITIUM_ENERGY_RELEASED
+	radiation_pulse(location, max_range = min(sqrt(fuel_equivalent) / TRITIUM_RADIATION_RANGE_DIVISOR, GAS_REACTION_MAXIMUM_RADIATION_PULSE_RANGE), threshold = TRITIUM_RADIATION_THRESHOLD)
 
 /turf/proc/hotspot_expose(exposed_temperature, exposed_volume, soh = 0)
 	return

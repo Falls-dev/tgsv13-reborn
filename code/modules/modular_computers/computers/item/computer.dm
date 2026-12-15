@@ -30,16 +30,20 @@
 
 	///The amount of storage space the computer starts with.
 	var/max_capacity = 128
-	///The amount of storage space we've got filled
-	var/used_capacity = 0
-	///List of stored files on this drive. Use `store_file` and `remove_file` instead of modifying directly!
-	var/list/datum/computer_file/stored_files = list()
+	/// Alias to the system drive's file table for programs and circuits.
+	var/list/datum/computer_file/stored_files
+	var/obj/item/computer_hardware/hard_drive/system_drive
+	var/obj/item/computer_hardware/processor_unit/processor_board
+	var/obj/item/computer_hardware/network_card/network_card
+	var/service_panel_open = FALSE
+	var/last_power_usage = 0
 
 	///Non-static list of programs the computer should receive on Initialize.
 	var/list/datum/computer_file/starting_programs = list()
 	///Static list of default programs that come with ALL computers, here so computers don't have to repeat this.
 	var/static/list/datum/computer_file/default_programs = list(
 		/datum/computer_file/program/themeify,
+		/datum/computer_file/program/computerconfig,
 		/datum/computer_file/program/ntnetdownload,
 		/datum/computer_file/program/filemanager,
 	)
@@ -48,8 +52,6 @@
 	var/datum/computer_file/program/active_program
 	///Idle programs on background. They still receive process calls but can't be interacted with.
 	var/list/datum/computer_file/program/idle_threads = list()
-	/// Amount of programs that can be ran at once
-	var/max_idle_programs = 2
 
 	///Flag of the type of device the modular computer is, deciding what types of apps it can run.
 	var/hardware_flag = PROGRAM_ALL
@@ -151,6 +153,7 @@
 		internal_cell = new internal_cell(src)
 
 	AddElement(/datum/element/drag_to_activate)
+	install_standard_hardware()
 	install_default_programs()
 	register_context()
 	update_appearance()
@@ -185,7 +188,8 @@
 	SHOULD_CALL_PARENT(FALSE)
 	for(var/programs in default_programs + starting_programs)
 		var/datum/computer_file/program_type = new programs
-		store_file(program_type)
+		if(!store_file(program_type))
+			qdel(program_type)
 
 /obj/item/modular_computer/Destroy()
 	STOP_PROCESSING(SSobj, src)
@@ -193,7 +197,10 @@
 	//Some components will actually try and interact with this, so let's do it later
 	QDEL_NULL(soundloop)
 	looping_sound = FALSE // Necessary to stop a possible runtime trying to call soundloop.stop() when soundloop has been qdel'd
-	QDEL_LIST(stored_files)
+	QDEL_NULL(system_drive)
+	stored_files = null
+	QDEL_NULL(processor_board)
+	QDEL_NULL(network_card)
 
 	if(istype(inserted_disk))
 		QDEL_NULL(inserted_disk)
@@ -483,7 +490,9 @@
 
 /obj/item/modular_computer/examine_more(mob/user)
 	. = ..()
-	. += "Storage capacity: [used_capacity]/[max_capacity]GQ"
+	. += "Storage capacity: [system_drive.used_space]/[system_drive.capacity]GQ"
+	if(!istype(src, /obj/item/modular_computer/pda/silicon))
+		. += span_info("Use a screwdriver while the computer is off to open its service panel and replace the CPU or network card.")
 
 	for(var/datum/computer_file/app_examine as anything in stored_files)
 		if(app_examine.on_examine(src, user))
@@ -565,6 +574,10 @@
 	playsound(src, 'sound/machines/card_slide.ogg', 50)
 
 /obj/item/modular_computer/proc/turn_on(mob/user, open_ui = TRUE)
+	if(service_panel_open || !computer_hardware_ready())
+		if(user)
+			balloon_alert(user, service_panel_open ? "close the service panel!" : "critical hardware failure!")
+		return FALSE
 	var/issynth = FALSE // Robots and AIs get different activation messages.
 	if(user)
 		issynth = HAS_SILICON_ACCESS(user)
@@ -604,7 +617,7 @@
 	if(!enabled) // The computer is turned off
 		return
 
-	if(atom_integrity <= integrity_failure * max_integrity)
+	if(!computer_hardware_ready() || atom_integrity <= integrity_failure * max_integrity)
 		shutdown_computer()
 		return
 
@@ -724,10 +737,10 @@
 
 	// The program is already running. Resume it.
 	if(program in idle_threads)
+		idle_threads.Remove(program)
 		active_program?.background_program()
 		active_program = program
 		program.alert_pending = FALSE
-		idle_threads.Remove(program)
 		program.on_made_active_program(user)
 		if(open_ui)
 			INVOKE_ASYNC(src, PROC_REF(update_tablet_open_uis), user)
@@ -737,7 +750,7 @@
 	if(!program.is_supported_by_hardware(hardware_flag, loud = TRUE, user = user))
 		return FALSE
 
-	if(idle_threads.len > max_idle_programs)
+	if(idle_threads.len + !!active_program > background_program_limit())
 		if(user)
 			to_chat(user, span_danger("\The [src] displays a \"Maximal CPU load reached. Unable to run another program.\" error."))
 		return FALSE
@@ -762,8 +775,9 @@
 
 // Returns 0 for No Signal, 1 for Low Signal and 2 for Good Signal. 3 is for wired connection (always-on)
 /obj/item/modular_computer/proc/get_ntnet_status()
-	// computers are connected through ethernet
-	if(hardware_flag & PROGRAM_CONSOLE)
+	if(!network_card?.check_functionality())
+		return NTNET_NO_SIGNAL
+	if(network_card.ethernet)
 		return NTNET_ETHERNET_SIGNAL
 
 	// NTNet is down and we are not connected via wired connection. No signal.
@@ -774,12 +788,10 @@
 	if(!current_turf || !istype(current_turf))
 		return NTNET_NO_SIGNAL
 	if(is_station_level(current_turf.z))
-		if(hardware_flag & PROGRAM_LAPTOP) //laptops can connect to ethernet but they have to be on station for that
-			return NTNET_ETHERNET_SIGNAL
 		return NTNET_GOOD_SIGNAL
 	else if(is_mining_level(current_turf.z))
 		return NTNET_LOW_SIGNAL
-	else if(long_ranged)
+	else if(network_card.long_range)
 		return NTNET_LOW_SIGNAL
 	return NTNET_NO_SIGNAL
 
@@ -921,6 +933,8 @@
 	return item_interaction(user, tool, modifiers)
 
 /obj/item/modular_computer/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(istype(tool, /obj/item/computer_hardware))
+		return replace_computer_hardware(tool, user)
 	if(isidcard(tool))
 		return insert_id(tool, user) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
 

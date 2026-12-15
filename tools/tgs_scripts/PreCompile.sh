@@ -83,6 +83,9 @@ env PKG_CONFIG_ALLOW_CROSS=1 ~/.cargo/bin/cargo build --ignore-rust-version --re
 cp -f target/i686-unknown-linux-gnu/release/libdreamluau.so "$1/libdreamluau.so"
 cd ..
 
+# Install the pinned 32-bit Auxmos release alongside the game binary.
+bash "$1/tools/ci/install_auxmos.sh" "$1"
+
 # compile tgui
 echo "Compiling tgui..."
 cd "$1"

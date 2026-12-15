@@ -147,8 +147,8 @@
 		data["downloadsize"] = downloaded_file.size
 		data["downloadcompletion"] = round(download_completion, 0.1)
 
-	data["disk_size"] = computer.max_capacity
-	data["disk_used"] = computer.used_capacity
+	data["disk_size"] = computer.system_drive.capacity
+	data["disk_used"] = computer.system_drive.used_space
 	data["emagged"] = (computer.obj_flags & EMAGGED)
 
 	var/list/repo = SSmodular_computers.available_antag_software | SSmodular_computers.available_station_software

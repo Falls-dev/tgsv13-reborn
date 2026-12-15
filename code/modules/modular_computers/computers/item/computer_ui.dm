@@ -28,6 +28,7 @@
 			active_program.ui_interact(window.user, window)
 		else
 			window.interface = "NtosMain"
+			window.title = name
 		window.send_assets()
 	update_static_data_for_all_viewers()
 
@@ -110,6 +111,10 @@
 		data["removable_media"] += "intelliCard"
 
 	data["programs"] = list()
+	data["cpu_used"] = length(idle_threads)
+	data["cpu_max"] = background_program_limit() + 1
+	data["disk_used"] = system_drive.used_space
+	data["disk_size"] = system_drive.capacity == INFINITY ? null : system_drive.capacity
 	for(var/datum/computer_file/program/program in stored_files)
 		data["programs"] += list(list(
 			"name" = program.filename,
@@ -142,7 +147,7 @@
 		if("PC_exit")
 			//you can't close apps in emergency mode.
 			if(isnull(internal_cell) || internal_cell.charge)
-				active_program.kill_program(usr)
+				active_program?.kill_program(usr)
 			return TRUE
 		if("PC_shutdown")
 			shutdown_computer()

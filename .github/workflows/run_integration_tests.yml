@@ -51,6 +51,7 @@ jobs:
             tools/ci/install_byond.sh
             tools/ci/install_dreamluau.sh
             tools/ci/install_rust_g.sh
+            tools/ci/install_auxmos.sh
             tools/ci/mysql_config.cnf
             tools/ci/run_server.sh
 
@@ -67,6 +68,9 @@ jobs:
         - name: Install rust-g
           run: |
             bash tools/ci/install_rust_g.sh
+
+        - name: Install Auxmos
+          run: bash tools/ci/install_auxmos.sh
 
         - name: Install dreamluau
           run: |

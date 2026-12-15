@@ -14,8 +14,6 @@
 
 	///A flag that describes this device type
 	var/hardware_flag = PROGRAM_CONSOLE
-	/// Amount of programs that can be ran at once
-	var/max_idle_programs = 4
 
 
 	///Icon state when the computer is turned off.
@@ -160,6 +158,9 @@
 
 /obj/machinery/modular_computer/screwdriver_act(mob/user, obj/item/tool)
 	return CPU_INTERACTABLE(user) ? cpu.screwdriver_act(user, tool) : ..()
+
+/obj/machinery/modular_computer/crowbar_act(mob/user, obj/item/tool)
+	return CPU_INTERACTABLE(user) ? cpu.crowbar_act(user, tool) : ..()
 
 /obj/machinery/modular_computer/wrench_act_secondary(mob/user, obj/item/tool)
 	return CPU_INTERACTABLE(user) ? cpu.wrench_act_secondary(user, tool) : ..()

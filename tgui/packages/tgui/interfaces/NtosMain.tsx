@@ -1,4 +1,13 @@
-import { Button, ColorBox, Section, Stack, Table } from 'tgui-core/components';
+import { useState } from 'react';
+import {
+  Box,
+  Button,
+  ColorBox,
+  Input,
+  Section,
+  Stack,
+  Table,
+} from 'tgui-core/components';
 
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
@@ -198,18 +207,43 @@ export const NtosMain = (props) => {
   );
 };
 
-const ProgramsTable = (props) => {
-  const { act, data } = useBackend<NTOSData>();
-  const { programs = [] } = data;
-  // add the program filename to this list to have it excluded from the main menu program list table
-  const filtered_programs = programs.filter(
-    (program) => !program.header_program,
+const ProgramsTable = () => {
+  const { act, data } = useBackend<
+    NTOSData & {
+      cpu_used: number;
+      cpu_max: number;
+      disk_used: number;
+      disk_size: number | null;
+    }
+  >();
+  const { programs = [], cpu_used, cpu_max, disk_used, disk_size } = data;
+  const [searchQuery, setSearchQuery] = useState('');
+  const query = searchQuery.trim().toLowerCase();
+  const filteredPrograms = programs.filter(
+    (program) =>
+      !program.header_program &&
+      `${program.desc} ${program.name}`.toLowerCase().includes(query),
   );
 
   return (
     <Section title="Programs">
+      <Stack align="center" mb={1}>
+        <Stack.Item grow>
+          <Input
+            fluid
+            placeholder="Filter programs…"
+            value={searchQuery}
+            onChange={setSearchQuery}
+          />
+        </Stack.Item>
+        <Stack.Item>
+          <Box color="label">
+            CPU {cpu_used}/{cpu_max} · HDD {disk_used}/{disk_size ?? '∞'} GQ
+          </Box>
+        </Stack.Item>
+      </Stack>
       <Table>
-        {filtered_programs.map((program) => (
+        {filteredPrograms.map((program) => (
           <Table.Row key={program.name}>
             <Table.Cell>
               <Button

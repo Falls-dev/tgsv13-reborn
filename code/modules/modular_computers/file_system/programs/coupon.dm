@@ -75,11 +75,11 @@
 			)
 			user_id.registered_account.bank_card_talk("Coupon [code] redeemed. [pick(goodbye)]", TRUE)
 			//Well, guess you're redeeming something else too.
-			if(prob(40) && computer.used_capacity < computer.max_capacity)
+			if(prob(40) && computer.system_drive.used_space < computer.system_drive.capacity)
 				var/datum/computer_file/warez = new()
 				warez.filename = random_string(rand(6, 12), GLOB.alphabet + GLOB.alphabet_upper + GLOB.numerals)
 				warez.filetype = pick("DAT", "XXX", "TMP", "FILE", "MNT", "MINER", "SYS", "PNG.EXE")
-				warez.size = min(rand(1, 4), computer.max_capacity - computer.used_capacity)
+				warez.size = min(rand(1, 4), computer.system_drive.capacity - computer.system_drive.used_space)
 				if(prob(25))
 					warez.undeletable = TRUE
 				computer.store_file(warez)

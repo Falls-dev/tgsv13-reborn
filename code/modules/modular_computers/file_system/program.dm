@@ -242,7 +242,7 @@
 ///Sends the running program to the background/idle threads. Header programs can't be minimized and will kill instead.
 /datum/computer_file/program/proc/background_program(mob/user)
 	SHOULD_CALL_PARENT(TRUE)
-	if(program_flags & PROGRAM_HEADER || length(computer.idle_threads) > computer.max_idle_programs)
+	if(program_flags & PROGRAM_HEADER || length(computer.idle_threads) >= computer.background_program_limit())
 		return kill_program()
 
 	computer.idle_threads.Add(src)
