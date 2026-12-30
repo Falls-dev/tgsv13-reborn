@@ -7245,6 +7245,7 @@
 #include "code\modules\wiremod\shell\wallmount.dm"
 #include "code\modules\zombie\items.dm"
 #include "code\modules\zombie\organs.dm"
+#include "flesh_floor\flesh_floor.dm"
 #include "interface\interface.dm"
 #include "interface\stylesheet.dm"
 #include "interface\skin.dmf"
